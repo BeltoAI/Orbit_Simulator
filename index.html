@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Belto — Onboard AI Value Simulator</title>
+<style>
+  :root{ --green:#2ECC5B; --green-dark:#0E2917; --bg:#050607; --card:#101318; --card2:#171B22;
+    --white:#FFF; --gray:#9BA0A6; --dim:#6E7176; --red:#FF453A; --amber:#FFD60A; --line:#20242C; }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{background:radial-gradient(1200px 500px at 70% -10%, #0B1410 0%, var(--bg) 55%); color:var(--white);
+    font-family:Arial, Helvetica, sans-serif; padding:30px 38px 70px; max-width:1280px; margin:0 auto;
+    -webkit-font-smoothing:antialiased;}
+  .logo{display:flex; align-items:center; gap:8px; margin-bottom:26px;}
+  .logo .dot{width:12px; height:12px; border-radius:50%; background:var(--green); box-shadow:0 0 12px rgba(46,204,91,.55);}
+  .logo b{font-size:16px; letter-spacing:.2px;}
+  .logo span{color:var(--dim); font-size:13px; margin-left:10px;}
+  .logo a{text-decoration:none;}
+  .logo a:hover{text-decoration:underline;}
+  .eyebrow{display:flex; align-items:center; gap:10px; margin:26px 0 14px;}
+  .eyebrow .sq{width:8px; height:8px; background:var(--green);}
+  .eyebrow div{color:var(--green); font-size:11px; font-weight:bold; letter-spacing:3px;}
+  .grid{display:grid; grid-template-columns:290px 1fr; gap:22px; align-items:start;}
+  .panel{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px;}
+  .field{margin-bottom:15px;}
+  .field label{display:flex; justify-content:space-between; font-size:12.5px; font-weight:bold; margin-bottom:6px; letter-spacing:.2px;}
+  .field .val{color:var(--green); font-variant-numeric:tabular-nums;}
+  input[type=range]{width:100%; accent-color:var(--green); cursor:pointer;}
+  input[type=number]{width:100%; background:var(--card2); border:1px solid #2A2F38; color:#fff; border-radius:8px;
+    padding:8px 10px; font-size:13.5px; outline:none; transition:border-color .15s;}
+  input[type=number]:focus{border-color:var(--green);}
+  .chips{display:flex; gap:6px; flex-wrap:wrap;}
+  .chip{border:1px solid #2A2F38; background:var(--card2); color:var(--gray); border-radius:16px; padding:6px 11px;
+    font-size:12px; cursor:pointer; user-select:none; transition:all .15s;}
+  .chip:hover{border-color:#3E4450; color:var(--white);}
+  .chip.on{border-color:var(--green); color:var(--white); background:var(--green-dark);}
+  .chip.dead{opacity:.35; cursor:not-allowed;}
+  .hint{color:var(--dim); font-size:10.5px; margin-top:5px; line-height:1.5;}
+  /* model cards */
+  .ladder{display:grid; grid-template-columns:repeat(4,1fr); gap:12px;}
+  .rung{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px; cursor:pointer;
+    position:relative; transition:transform .15s, border-color .15s, box-shadow .15s;}
+  .rung:hover{border-color:#3A404B; transform:translateY(-2px);}
+  .rung.sel{border-color:var(--green); background:linear-gradient(180deg,#0D1912 0%, #0B120E 100%);
+    box-shadow:0 0 0 1px var(--green), 0 8px 28px rgba(46,204,91,.10);}
+  .rung.nofit{opacity:.38;}
+  .rung.nofit:hover{transform:none;}
+  .rung .tier{font-size:9.5px; letter-spacing:2px; color:var(--green); font-weight:bold; margin-bottom:6px;}
+  .rung h4{font-size:15px; margin-bottom:2px;}
+  .rung .tech{color:var(--dim); font-size:10px; margin-bottom:8px;}
+  .rung .best{color:#D6D8DB; font-size:11px; line-height:1.55; margin-bottom:10px; min-height:50px;}
+  .req{font-size:10.5px; color:var(--gray); line-height:1.7; border-top:1px solid var(--line); padding-top:8px;}
+  .req b{color:var(--white);}
+  .nofit-why{color:var(--red); font-size:10px; margin-top:7px; font-weight:bold;}
+  /* run */
+  .runrow{display:flex; align-items:center; gap:14px; margin:22px 0;}
+  .run{background:var(--green); color:#04150A; font-weight:bold; border:0; border-radius:10px; padding:14px 30px;
+    font-size:14.5px; cursor:pointer; letter-spacing:1.5px; box-shadow:0 6px 24px rgba(46,204,91,.25);
+    transition:transform .12s, box-shadow .12s, filter .12s;}
+  .run:hover{filter:brightness(1.08); transform:translateY(-1px); box-shadow:0 10px 30px rgba(46,204,91,.32);}
+  .run:active{transform:translateY(0);}
+  .stale{color:var(--amber); font-size:12px; display:none;}
+  /* results */
+  #results{display:none; animation:fadeUp .35s ease;}
+  @keyframes fadeUp{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+  .valhead{background:linear-gradient(180deg,#0D1912 0%, var(--card) 100%); border:1px solid var(--green);
+    border-radius:14px; padding:20px 22px; margin-bottom:14px; box-shadow:0 10px 34px rgba(46,204,91,.10);}
+  .valhead .big{font-size:28px; font-weight:bold; color:var(--green); margin-bottom:5px; font-variant-numeric:tabular-nums;}
+  .valhead .sub2{color:#D6D8DB; font-size:13.5px;}
+  .receipt{background:#0A0C0F; border:1px solid var(--line); border-radius:14px; padding:20px 22px;
+    font-family:'Courier New',monospace; font-size:12.5px; line-height:1.9; color:#C9CDD3; overflow-x:auto; white-space:pre;}
+  .receipt .sec{color:var(--green); font-weight:bold; letter-spacing:1px;}
+  .receipt .res{color:#FFF; font-weight:bold;}
+  .receipt .src{color:#565B63; font-size:10.5px;}
+  .receipt .bad{color:var(--red); font-weight:bold;}
+  .receipt .ok{color:var(--green);}
+  footer{color:var(--dim); font-size:10.5px; margin-top:30px; border-top:1px solid var(--line); padding-top:14px; line-height:1.7;}
+  footer a{color:var(--dim);}
+  @media(max-width:900px){ .grid{grid-template-columns:1fr;} .ladder{grid-template-columns:repeat(2,1fr);} }
+</style>
+</head>
+<body>
+
+<div class="logo"><div class="dot"></div><b>belto</b><span>onboard-AI value simulator · <a href="https://zenodo.org/uploads/18917041" target="_blank" style="color:var(--green)">whitepaper</a></span></div>
+
+<div class="grid">
+  <!-- CONFIG -->
+  <div class="panel">
+    <div class="eyebrow" style="margin-top:0"><div class="sq"></div><div>C O N F I G U R A T I O N</div></div>
+
+    <div class="field">
+      <label>Orbit (sets radiation upset rate)</label>
+      <div class="chips" id="orbitChips">
+        <div class="chip" data-v="vleo">VLEO 250–450 km · ~2/day*</div>
+        <div class="chip" data-v="leo">LEO ~500 km · ~3/day*</div>
+        <div class="chip on" data-v="sso">Sun-sync 600–800 km · 4/day</div>
+        <div class="chip" data-v="hot">Polar / high-incl. · 8/day</div>
+        <div class="chip" data-v="custom">Custom</div>
+      </div>
+      <div id="customLam" style="display:none; margin-top:6px">
+        <input type="number" id="lamIn" value="4" min="0.1" step="0.5"> <span class="hint">upsets/day (from your radiation analysis)</span>
+      </div>
+      <div class="hint">Published: 4/day at 600 km SSO; 2× at high inclination (whitepaper §13.6). *VLEO/LEO values are representative — upset rates fall with altitude below the inner belt; confirm per orbit with SPENVIS/CREME96. MEO (severe inner-belt radiation) and GEO (continuous ground contact) are out of scope per Table 13.1.</div>
+    </div>
+
+    <div class="field">
+      <label>Customer OBC (optional)</label>
+      <select id="obcSel" style="width:100%; background:var(--card2); border:1px solid #2A2F38; color:#fff; border-radius:8px; padding:8px 10px; font-size:13px;">
+        <option value="">— none / generic payload computer —</option>
+        <optgroup label="AI-accelerator onboard (VPU embedded)">
+          <option value="iX10|Unibap|vpu">iX10 — Unibap (Movidius VPU inside)</option>
+          <option value="iX20|Unibap|vpu">iX20 — Unibap (Movidius VPU inside)</option>
+        </optgroup>
+        <optgroup label="GPU SoC (Jetson-based)">
+          <option value="S-A2300|Aitech|gpu">S-A2300 — Aitech (Jetson-based)</option>
+          <option value="S-A1760|Aitech|gpu">S-A1760 — Aitech (Jetson-based)</option>
+        </optgroup>
+        <optgroup label="FPGA / Zynq class (CV-capable, benchmark required)">
+          <option value="Q8 OBC|Xiphos|fpga">Q8 OBC — Xiphos</option>
+          <option value="Q7 OBC|Xiphos|fpga">Q7 OBC — Xiphos</option>
+          <option value="Kryten-M3 / Plus|AAC Clyde Space|fpga">Kryten-M3 / Plus — AAC Clyde Space</option>
+          <option value="IPC|C3S|fpga">IPC (Intelligent Payload Computer) — C3S</option>
+          <option value="IPC-7000|Voyager Technologies|fpga">IPC-7000 (Image Proc.) — Voyager</option>
+          <option value="CSP|Voyager Technologies|fpga">CSP — Voyager Technologies</option>
+          <option value="NANOhpc-obc|SkyLabs|fpga">NANOhpc-obc — SkyLabs</option>
+          <option value="Z7000-P3|Space Inventor|fpga">Z7000-P3 — Space Inventor</option>
+        </optgroup>
+        <optgroup label="Bus-class OBC (rad-hard CPU — cannot host modern inference)">
+          <option value="SC-OBC Module A1|Space Cubics|bus">SC-OBC Module A1 — Space Cubics</option>
+          <option value="SC-OBC Module V1|Space Cubics|bus">SC-OBC Module V1 — Space Cubics</option>
+          <option value="Constellation OBC|Beyond Gravity|bus">Constellation OBC — Beyond Gravity</option>
+          <option value="Sirius OBC LEON3FT|AAC Clyde Space|bus">Sirius OBC LEON3FT — AAC Clyde Space</option>
+          <option value="Sirius TCM LEON3FT|AAC Clyde Space|bus">Sirius TCM LEON3FT — AAC Clyde Space</option>
+          <option value="Sirius Quadcore LEON4|AAC Clyde Space|bus">Sirius Quadcore LEON4 — AAC Clyde Space</option>
+          <option value="OBC-GR712|Spaceteq|bus">OBC-GR712 — Spaceteq</option>
+          <option value="Amethyst|Airbus|bus">Amethyst — Airbus</option>
+          <option value="OSCAR|Airbus|bus">OSCAR — Airbus</option>
+          <option value="OBCU-500-NS|Airbus|bus">OBCU-500-NS — Airbus</option>
+          <option value="Simba|D-Orbit|bus">Simba — D-Orbit</option>
+          <option value="Deep Thought|SpaceManic|bus">Deep Thought — SpaceManic</option>
+          <option value="Eddie|SpaceManic|bus">Eddie — SpaceManic</option>
+          <option value="iOBC|ISISPACE|bus">iOBC — ISISPACE</option>
+          <option value="OBC|C3S|bus">OBC — C3S</option>
+          <option value="S950|Aitech|bus">S950 — Aitech</option>
+          <option value="SP1-S|Aitech|bus">SP1-S — Aitech</option>
+          <option value="SP0-S|Aitech|bus">SP0-S — Aitech</option>
+          <option value="SP0|Aitech|bus">SP0 — Aitech</option>
+          <option value="OBC|DSI Aerospace|bus">OBC — DSI Aerospace</option>
+          <option value="Abacus|Gauss Srl|bus">Abacus — Gauss Srl</option>
+          <option value="Proton600K|Voyager Technologies|bus">Proton600K — Voyager Technologies</option>
+          <option value="Proton400K|Voyager Technologies|bus">Proton400K — Voyager Technologies</option>
+          <option value="NANOhpm-obc|SkyLabs|bus">NANOhpm-obc — SkyLabs</option>
+          <option value="NANOobc-2|SkyLabs|bus">NANOobc-2 — SkyLabs</option>
+          <option value="DARA OBC|Alen Space|bus">DARA OBC — Alen Space</option>
+          <option value="OBC-P4|Space Inventor|bus">OBC-P4 — Space Inventor</option>
+        </optgroup>
+      </select>
+      <div class="hint" id="obcHint">Their OBC list, classified from vendor materials (correct us if a board differs). Picking one maps it to the closest modeled chip profile below.</div>
+    </div>
+
+    <div class="field">
+      <label>AI chip on the payload computer</label>
+      <div class="chips" id="chipChips">
+        <div class="chip" data-v="myriad">Myriad X</div>
+        <div class="chip" data-v="nano">Orin Nano</div>
+        <div class="chip on" data-v="nx">Orin NX</div>
+      </div>
+      <div class="hint" id="chipHint"></div>
+    </div>
+
+    <div class="field">
+      <label>Power available in the AI slot <span class="val" id="wOut">12 W</span></label>
+      <input type="range" id="wIn" min="1" max="40" step="1" value="12">
+      <div class="hint">The chip runs at its highest datasheet power mode that fits this slot.</div>
+    </div>
+
+    <div class="field">
+      <label>Radiator area for the AI slot (m²)</label>
+      <input type="number" id="radIn" value="0.10" step="0.05" min="0.01">
+      <div class="hint">In vacuum, heat leaves only by radiation: ~100 W sustained per m² at ~40 °C after derating (whitepaper §13.1).</div>
+    </div>
+
+    <div class="field">
+      <label>Data collected per day <span class="val" id="dOut">1,500 GB</span></label>
+      <input type="range" id="dIn" min="200" max="4000" step="100" value="1500">
+    </div>
+
+    <div class="field">
+      <label>Frame size (GB per image)</label>
+      <input type="number" id="frameIn" value="0.25" step="0.05" min="0.01">
+      <div class="hint">Default 0.25 GB: whitepaper example, 6,000 multispectral frames = 1,500 GB.</div>
+    </div>
+
+    <div class="field">
+      <label>Downlink rate (Mbps)</label>
+      <input type="number" id="rateIn" value="1000" step="100" min="10">
+    </div>
+
+    <div class="field">
+      <label>Ground contact per day <span class="val" id="cOut">30 min</span></label>
+      <input type="range" id="cIn" min="10" max="120" step="5" value="30">
+    </div>
+
+    <div class="field">
+      <label>Cost of one downlink minute ($)</label>
+      <input type="number" id="price" value="120" min="0" step="10">
+      <div class="hint">Your number — leased capacity, ground-station fees, or resale value per minute.</div>
+    </div>
+
+    <div class="field">
+      <label>Cloud-covered images (%) <span class="val" id="cloudOut">60%</span></label>
+      <input type="range" id="cloudIn" min="0" max="90" step="5" value="60">
+      <div class="hint">Nothing to see — discarded onboard. Global mean cloud cover ≈67% (MODIS); cloud screening is why ESA flew Φ-Sat-1. Set 0 for SAR — radar sees through clouds.</div>
+    </div>
+
+    <div class="field">
+      <label>Of clear images, worth sending (%) <span class="val" id="relOut">55%</span></label>
+      <input type="range" id="relIn" min="5" max="100" step="5" value="55">
+      <div class="hint">Mission-dependent — your call. Defaults (60% × 55%) reproduce the whitepaper's 22% keep rate.</div>
+    </div>
+
+    <div class="field">
+      <label>Uplink rate (Mbps)</label>
+      <input type="number" id="upIn" value="2" step="0.5" min="0.1">
+      <div class="hint">Used only for the one-time cost of uploading a model to orbit (assumption: typical S-band command link).</div>
+    </div>
+  </div>
+
+  <!-- MODELS -->
+  <div>
+    <div class="eyebrow" style="margin-top:0"><div class="sq"></div><div>M O D E L &nbsp;&nbsp;( S E L E C T &nbsp; O N E )</div></div>
+    <div class="ladder" id="ladder"></div>
+    <div class="hint" style="margin-top:8px">Switching models on an orbiting satellite is a software upload — same slot, same hardware. AI off = the "raw would need" line in the result.</div>
+
+    <div class="runrow">
+      <button class="run" onclick="run()">RUN SIMULATION</button>
+      <div class="stale" id="stale">Inputs changed — run again.</div>
+    </div>
+
+    <div id="results">
+      <div class="eyebrow"><div class="sq"></div><div>R E S U L T</div></div>
+      <div class="valhead"><div class="big" id="valBig"></div><div class="sub2" id="valSub"></div></div>
+      <div class="receipt" id="receipt"></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Sources: <a href="https://zenodo.org/uploads/18917041" target="_blank">Belto whitepaper (Zenodo)</a> — Ch. 13 coupled-constraint model: Eq. 13.4 (downlink), Eq. 13.6 (miss-rate bound), Eq. 13.8 (energy ∝ bytes moved), §13.1 (radiative heat rejection ~100 W/m²), §13.6 worked example (0.4 J/frame per 12 MB model on an Orin-class SoC; k = 1.5 compression; λ = 4 upsets/day at 600 km SSO; 99.7% mitigation coverage). Chips: Intel Movidius Myriad X and NVIDIA Jetson Orin Nano / Orin NX datasheets (power modes, TOPS, RAM); Myriad-class silicon flew the first onboard DNN (ESA Φ-Sat-1). Models: Ultralytics (YOLOv8n), He et al. 2015 (ResNet-50), Google (Gemma). Physics note: effectively all electrical power a chip consumes is dissipated as heat. Lines marked "assumption" or "until benchmarked" are exactly that — a flight-twin benchmark replaces them with measured values. Modeled pre-flight; not yet flown.
+</footer>
+
+<script>
+// ---------- chip catalog (datasheet values) ----------
+// modes: configurable power modes (W). tops: peak INT8 TOPS. eff = tops/max(modes) = TOPS per W.
+// The whitepaper's 0.4 J/frame anchor (§13.6) is for an Orin-class SoC → anchor efficiency = Orin NX (4.0 TOPS/W).
+const CHIPS = {
+  myriad:{ name:'Myriad X', modes:[2], tops:4, ram:4,
+    note:'Intel Movidius Myriad X — ~2 W, 4 TOPS. Myriad-class silicon flew ESA Φ-Sat-1 (first onboard DNN). Module RAM 4 GB (assumption).',
+    src:'Intel datasheet' },
+  nano:{ name:'Orin Nano', modes:[7,15], tops:40, ram:8,
+    note:'NVIDIA Jetson Orin Nano 8GB — 7 W / 15 W modes, 40 TOPS (sparse INT8), 8 GB.',
+    src:'NVIDIA datasheet' },
+  nx:{ name:'Orin NX', modes:[10,15,25], tops:100, ram:16,
+    note:'NVIDIA Jetson Orin NX 16GB — 10 / 15 / 25 W modes, 100 TOPS (sparse INT8; ~50 dense), 16 GB. The whitepaper’s worked example runs on this class.',
+    src:'NVIDIA datasheet' },
+};
+const ANCHOR_EFF = 4.0;   // TOPS/W of the Orin NX class the 0.4 J anchor was modeled on
+const eff = c => c.tops / c.modes[c.modes.length-1];
+
+// ---------- model catalog (public specs) ----------
+const MODELS = [
+  { id:'S', tier:'CV · DETECTOR', name:'YOLOv8-n', tech:'3.2M params · INT8 · 3.2 MB',
+    best:'Fixed known targets: ships, aircraft, wildfire hotspots. Maritime patrol, disaster response.',
+    fpMB:3.2, ramGB:0.5, textOut:false, srcParams:'Ultralytics: 3.2M params' },
+  { id:'M', tier:'CV · CLASSIFIER', name:'ResNet-50', tech:'25.6M params · INT8 · 25.6 MB',
+    best:'Scene classification: cloud screening (the Φ-Sat-1 mission type), land-use, agriculture.',
+    fpMB:25.6, ramGB:0.6, textOut:false, srcParams:'He et al. 2015: 25.6M params' },
+  { id:'L', tier:'VLM · OPEN-VOCAB', name:'Gemma 3 4B', tech:'4B params · INT4 · ≈2.2 GB',
+    best:'Type new targets after launch, in plain language. ISR, tip-and-cue, changing missions.',
+    fpMB:2200, ramGB:3.5, textOut:false, srcParams:'Google Gemma 3 4B, INT4 ≈ 0.55 B/param' },
+  { id:'XL', tier:'LLM · REPORTER', name:'Gemma 2 9B', tech:'9B params · INT4 · ≈5.0 GB',
+    best:'Downlink text reports instead of imagery. Alerts over very low-rate links.',
+    fpMB:5000, ramGB:8, textOut:true, srcParams:'Google Gemma 2 9B, INT4 ≈ 0.55 B/param' },
+];
+// whitepaper constants (§13.6 worked example)
+const E_PER_12MB = 0.4;     // J per frame, 12 MB model, Orin-class SoC  [Eq. 13.8 + §13.6]
+const K_COMPRESS = 1.5;
+const E_BUDGET_KJ = 30;
+const FNR_MODEL = 0.38;     // % (until benchmarked)
+const FNR_SEU_BASE = 0.10;  // % at λ=4/day, m=99.7%
+const EPS = 0.5;            // % tolerance
+const REPORT_GB = 0.0001;   // 100 KB per text report (assumption)
+const RAD_WPM2 = 100;       // W/m² sustained radiative rejection (whitepaper §13.1)
+
+let state = { orbit:'sso', chip:'nx', d:1500, frame:0.25, rate:1000, c:30, price:120,
+              cloud:60, rel:55, up:2, rad:0.10, w:12, model:'M', obc:null };
+
+// customer-OBC class behavior: mapping to modeled chip profiles + honest class notes
+const OBC_CLASS = {
+  vpu:{ chip:'myriad', note:'embeds an Intel Movidius VPU (vendor spec) — the Myriad X profile below applies directly.' },
+  gpu:{ chip:'nano',  note:'Jetson-based (vendor spec, prior generation) — modeled with the Orin Nano profile as the closest match; assumption until benchmarked.' },
+  fpga:{ chip:'myriad', note:'Zynq/FPGA-class — CV-capable; no direct profile in this model, so the Myriad-class efficiency is used as a conservative stand-in; benchmark required.' },
+  bus:{ chip:null, note:'rad-hard bus computer — cannot host modern inference (whitepaper Table 13.2). Belto does not run here and does not need to: it runs on a payload computer beside it. Pick the AI chip below.' },
+};
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('en-US',{maximumFractionDigits:0});
+const f1 = n => n.toLocaleString('en-US',{maximumFractionDigits:1});
+const f2 = n => n.toLocaleString('en-US',{maximumFractionDigits:2});
+
+function chipMode(c, slotW){ const ok = c.modes.filter(m=>m<=slotW); return ok.length ? ok[ok.length-1] : null; }
+function fits(m, s){
+  const c = CHIPS[s.chip];
+  if (chipMode(c, s.w)===null) return {ok:false, why:c.name+"'s lowest mode is "+c.modes[0]+" W — your slot has "+s.w+" W"};
+  if (m.ramGB > c.ram) return {ok:false, why:'Needs ≈'+m.ramGB+' GB RAM — '+c.name+' has '+c.ram+' GB'};
+  return {ok:true};
+}
+function renderChipHint(){
+  const c = CHIPS[state.chip];
+  $('chipHint').textContent = c.note + ' Efficiency ' + f1(eff(c)) + ' TOPS/W ('+c.src+').';
+}
+function renderLadder(){
+  $('ladder').innerHTML = MODELS.map(m=>{
+    const f = fits(m,state);
+    const c = CHIPS[state.chip];
+    const mode = chipMode(c, state.w);
+    const e1 = E_PER_12MB * (m.fpMB/12) * (ANCHOR_EFF/eff(c));
+    return `<div class="rung ${m.id===state.model?'sel':''} ${f.ok?'':'nofit'}" onclick="pickModel('${m.id}')">
+      <div class="tier">${m.tier}</div><h4>${m.name}</h4><div class="tech">${m.tech}</div>
+      <div class="best">${m.best}</div>
+      <div class="req">RAM <b>≈${m.ramGB} GB</b> · on ${c.name}: <b>${f2(e1)} J</b>/frame${mode?` at <b>${mode} W</b>`:''}</div>
+      ${f.ok?'':'<div class="nofit-why">'+f.why+'</div>'}</div>`;
+  }).join('');
+}
+function pickModel(id){ if(!fits(MODELS.find(m=>m.id===id),state).ok) return; state.model=id; touch(); renderLadder(); }
+function touch(){ $('stale').style.display = $('results').style.display==='block' ? 'block' : 'none'; }
+
+// ---------- the simulation ----------
+function run(){
+  const s = state;
+  const m = MODELS.find(x=>x.id===s.model);
+  const chip = CHIPS[s.chip];
+  const fit = fits(m,s);
+  const mode = chipMode(chip, s.w);
+
+  // data
+  const frames = s.d / s.frame;
+  const cloudFrames = frames * s.cloud/100;
+  const clearFrames = frames - cloudFrames;
+  const keptFrames = clearFrames * s.rel/100;
+  const keptGB = m.textOut ? keptFrames * REPORT_GB : keptFrames * s.frame / K_COMPRESS;
+
+  // downlink
+  const gbPerMin = s.rate/8/1000*60;
+  const rawMin = s.d / gbPerMin;
+  const needMin = keptGB / gbPerMin;
+  const avoided = rawMin - needMin;
+  const fitsWindow = needMin <= s.c;
+  const perDay = avoided * s.price;
+  const perYear = perDay * 365;
+
+  // energy & heat: chip-dependent (Eq 13.8 anchor scaled by chip efficiency)
+  const effRatio = ANCHOR_EFF/eff(chip);
+  const ePerFrame = E_PER_12MB * (m.fpMB/12) * effRatio;
+  const eDayKJ = ePerFrame * frames / 1000;                 // energy consumed = heat generated (first law)
+  const activeMin = mode ? (eDayKJ*1000) / mode / 60 : 0;   // chip-on time at its power mode
+  const eOK = eDayKJ <= E_BUDGET_KJ;
+
+  // thermal: radiator caps sustained dissipation
+  const sustW = RAD_WPM2 * s.rad;
+  const thermalOK = mode !== null && mode <= sustW;
+  const duty = thermalOK ? 1 : (mode ? sustW/mode : 0);
+  const elapsedMin = duty > 0 ? activeMin/duty : 0;
+  const keepsUp = elapsedMin <= 1440;
+  const radClearMin = (eDayKJ*1000)/sustW/60;               // time radiator needs to dump the day's heat
+
+  // risk
+  const LAMBDAS = { vleo:2, leo:3, sso:4, hot:8 };
+  const lam = s.orbit==='custom' ? (+$('lamIn').value || 4) : LAMBDAS[s.orbit];
+  const lamSrc = (s.orbit==='sso'||s.orbit==='hot') ? 'whitepaper §13.6' : (s.orbit==='custom' ? 'your input' : 'representative — confirm with SPENVIS/CREME96');
+  const fnrSeu = FNR_SEU_BASE * (lam/4);
+  const fnrTotal = FNR_MODEL + fnrSeu;
+  const riskOK = fnrTotal <= EPS;
+
+  // headline
+  $('valBig').textContent = fit.ok
+    ? `$${fmt(perDay)} / day  ·  $${fmt(perYear)} / year`
+    : 'This combination does not fit';
+  $('valSub').textContent = fit.ok
+    ? `${f1(avoided)} min/day of downlink you never have to buy (sending everything raw needs ${f1(rawMin)} min; ${m.name} on ${chip.name} needs ${f1(needMin)}). If your capacity is fixed instead, see "vs. losing" in the math below.`
+    : fit.why + ' — change the configuration or pick another model/chip.';
+
+  // receipt
+  const L = [];
+  const pad = (a,b,c) => a.padEnd(19)+('= '+b).padEnd(38)+(c||'');
+  const cloudGB = cloudFrames * s.frame;
+  const cloudMin = cloudGB / gbPerMin;
+  const windowGB = s.c * gbPerMin;
+  const lostPct = Math.max(0, s.d - windowGB)/s.d*100;
+  const freed = Math.max(0, s.c - needMin);
+
+  L.push('<span class="sec">DATA</span>');
+  L.push(pad(' frames/day', `${fmt(s.d)} GB ÷ ${s.frame} GB/frame`, `<span class="res">= ${fmt(frames)} frames</span>`));
+  L.push(pad(' cloud-covered', `${fmt(frames)} × ${s.cloud}%`, `<span class="res">= ${fmt(cloudFrames)} frames</span> <span class="src">(discarded onboard — nothing to see; ~67% global mean, MODIS)</span>`));
+  L.push(pad(' clear frames', `${fmt(frames)} − ${fmt(cloudFrames)}`, `<span class="res">= ${fmt(clearFrames)} frames</span>`));
+  L.push(pad(' worth sending', `${fmt(clearFrames)} × ${s.rel}%`, `<span class="res">= ${fmt(keptFrames)} frames</span> <span class="src">(your input)</span>`));
+  if (m.textOut)
+    L.push(pad(' downlinked', `${fmt(keptFrames)} × ${REPORT_GB*1e6} KB/report`, `<span class="res">= ${f1(keptGB)} GB</span> <span class="src">(assumption: 100 KB text report)</span>`));
+  else
+    L.push(pad(' downlinked', `${fmt(keptFrames)} × ${s.frame} GB ÷ ${K_COMPRESS}`, `<span class="res">= ${fmt(keptGB)} GB</span> <span class="src">(compression k=1.5, whitepaper §13.6)</span>`));
+  L.push('');
+  L.push('<span class="sec">DOWNLINK</span>  <span class="src">(Eq. 13.4)</span>');
+  L.push(pad(' link capacity', `${fmt(s.rate)} Mbps ÷ 8 × 60`, `<span class="res">= ${f1(gbPerMin)} GB/min</span>`));
+  L.push(pad(' to send it all', `${fmt(s.d)} ÷ ${f1(gbPerMin)}`, `<span class="res">= ${f1(rawMin)} min/day needed</span> <span class="src">(you have ${s.c})</span>`));
+  L.push(pad(' with '+m.name, `${fmt(keptGB)} ÷ ${f1(gbPerMin)}`, `<span class="res">= ${f1(needMin)} min/day</span> ` +
+    (fitsWindow ? `<span class="ok">fits your ${s.c}-min window ✓</span>` : `<span class="bad">exceeds your ${s.c}-min window ✗</span>`)));
+  L.push('');
+  L.push('<span class="sec">WITHOUT ONBOARD AI — YOUR TWO OPTIONS</span>');
+  L.push(pad(' a) lose data', `your ${s.c} min send ${fmt(windowGB)} of ${fmt(s.d)} GB`, `<span class="res">= ${f1(lostPct)}% never reaches the ground</span> <span class="src">(unprioritized — critical frames lost at random)</span>`));
+  L.push(pad(' b) buy capacity', `(${f1(rawMin)} − ${s.c}) min × $${fmt(s.price)}`, `<span class="res">= $${fmt(Math.max(0,(rawMin-s.c))*s.price)}/day extra</span> <span class="src">(lease more passes to send everything)</span>`));
+  L.push('');
+  L.push('<span class="sec">VALUE — PICK THE READING THAT MATCHES YOUR OPS</span>');
+  L.push(pad(' vs. buying (b)', `${f1(avoided)} min × $${fmt(s.price)}/min`, `<span class="res">= $${fmt(perDay)}/day · $${fmt(perYear)}/yr</span> <span class="src">(capacity you never have to buy)</span>`));
+  L.push(pad(' vs. losing (a)', `${f1(lostPct)}% lost → what matters delivered`, `<span class="res">= ${f2(100-fnrTotal)}% of critical events reach the ground</span> <span class="src">+ ${f1(freed)} min/day of your window freed</span>`));
+  L.push(pad(' per watt of AI', `$${fmt(perDay)} ÷ ${mode||0} W`, `<span class="res">= $${fmt(mode?perDay/mode:0)}/day per W</span>`));
+  L.push(pad(' clouds alone', `${fmt(cloudGB)} GB ÷ ${f1(gbPerMin)} × $${fmt(s.price)}`, `<span class="res">= $${fmt(cloudMin*s.price)}/day</span> <span class="src">(of the total — just from deleting cloud frames onboard)</span>`));
+  L.push('');
+  L.push('<span class="sec">ENERGY &amp; HEAT — ON YOUR CHIP</span>  <span class="src">(Eq. 13.8: energy ∝ bytes moved; anchor 0.4 J/frame per 12 MB on Orin-class, §13.6)</span>');
+  if (s.obc){
+    const map = OBC_CLASS[s.obc.cls];
+    L.push(pad(' customer OBC', `${s.obc.name} (${s.obc.vendor})`,
+      s.obc.cls==='bus'
+        ? `<span class="bad">bus-class — hosts no AI</span> <span class="src">(Table 13.2; inference runs on the payload computer modeled below)</span>`
+        : `<span class="res">→ modeled as ${CHIPS[map.chip].name} profile</span> <span class="src">(${map.note.split('—')[0].trim()})</span>`));
+  }
+  L.push(pad(' chip mode', `${chip.name}: highest mode ≤ ${s.w} W slot`, `<span class="res">= ${mode} W</span> <span class="src">(datasheet modes: ${chip.modes.join(' / ')} W)</span>`));
+  L.push(pad(' chip efficiency', `${chip.tops} TOPS ÷ ${chip.modes[chip.modes.length-1]} W`, `<span class="res">= ${f1(eff(chip))} TOPS/W</span> <span class="src">(${chip.src}; anchor class = 4.0)</span>`));
+  L.push(pad(' energy per frame', `0.4 J × ${m.fpMB}/12 × 4.0/${f1(eff(chip))}`, `<span class="res">= ${f2(ePerFrame)} J</span> <span class="src">(model size × chip-efficiency scaling)</span>`));
+  L.push(pad(' energy per day', `${fmt(frames)} × ${f2(ePerFrame)} J`, `<span class="res">= ${f1(eDayKJ)} kJ</span> ` +
+    (eOK ? `<span class="ok">within ${E_BUDGET_KJ} kJ budget ✓</span>` : `<span class="bad">exceeds ${E_BUDGET_KJ} kJ budget ✗</span>`)));
+  L.push(pad(' heat generated', `energy consumed`, `<span class="res">= ${f1(eDayKJ)} kJ/day</span> <span class="src">(first law: effectively all chip power dissipates as heat)</span>`));
+  L.push('');
+  L.push('<span class="sec">RUNTIME &amp; THERMAL — HOW LONG THE AI ACTUALLY RUNS</span>  <span class="src">(§13.1: vacuum — heat leaves only by radiation)</span>');
+  L.push(pad(' chip-on time', `${f1(eDayKJ)} kJ ÷ ${mode} W`, `<span class="res">= ${f1(activeMin)} min/day</span> <span class="src">(the work, at full speed)</span>`));
+  L.push(pad(' radiator limit', `${RAD_WPM2} W/m² × ${s.rad} m²`, `<span class="res">= ${f1(sustW)} W sustained</span> <span class="src">(whitepaper §13.1, ~40 °C after derating)</span>`));
+  if (thermalOK)
+    L.push(pad(' duty cycle', `chip ${mode} W ≤ ${f1(sustW)} W cap`, `<span class="ok">runs without cooldown pauses ✓</span> — <span class="res">${f1(elapsedMin)} min/day total</span>`));
+  else
+    L.push(pad(' duty cycle', `${f1(sustW)} W cap ÷ chip ${mode} W`, `<span class="res">= ${fmt(duty*100)}% duty</span> <span class="bad">bursts + cooldowns ✗</span> — <span class="res">work stretches to ${f1(elapsedMin)} min/day</span>`));
+  L.push(pad(' heat dumped', `${f1(eDayKJ)} kJ ÷ ${f1(sustW)} W`, `<span class="res">= ${f1(radClearMin)} min of radiating</span> ` +
+    (keepsUp ? `<span class="ok">keeps up with a day's capture ✓</span>` : `<span class="bad">cannot finish a day's frames in a day ✗</span>`)));
+  L.push(pad(' share of the day', `${f1(elapsedMin)} ÷ 1,440 min`, `<span class="res">= ${(elapsedMin/1440*100).toFixed(1)}% of the day</span> <span class="src">(idle or off the rest — power-gate it like any payload)</span>`));
+  L.push('');
+  const upSec = m.fpMB * 8 / s.up;
+  const upTxt = upSec < 3600 ? f1(upSec/60)+' min' : f1(upSec/3600)+' h';
+  L.push('<span class="sec">UPLINK (ONE-TIME, PER MODEL SWAP)</span>');
+  L.push(pad(' model upload', `${fmt(m.fpMB)} MB × 8 ÷ ${s.up} Mbps`, `<span class="res">= ${upTxt}</span> <span class="src">(swap = uploading a file; small models swap in minutes, LLMs take hours)</span>`));
+  L.push('');
+  L.push('<span class="sec">RISK OF MISSING A CRITICAL EVENT</span>  <span class="src">(Eq. 13.6, union bound)</span>');
+  L.push(pad(' from radiation', `0.10% × (λ ${lam} ÷ 4)`, `<span class="res">= ${f2(fnrSeu)}%</span> <span class="src">(λ: ${lamSrc}; 0.10% base &amp; 99.7% coverage: whitepaper §13.6)</span>`));
+  L.push(pad(' from the model', `${FNR_MODEL}%`, `<span class="res">= ${FNR_MODEL}%</span> <span class="src">(whitepaper example value — until benchmarked on your data)</span>`));
+  L.push(pad(' total', `${FNR_MODEL}% + ${f2(fnrSeu)}%`, `<span class="res">= ${f2(fnrTotal)}%</span> → catches ${f2(100-fnrTotal)}%  ` +
+    (riskOK ? `<span class="ok">within ${EPS}% tolerance ✓</span>` : `<span class="bad">above ${EPS}% tolerance ✗</span>`)));
+  L.push('');
+  L.push(`<span class="src"> model: ${m.name} — ${m.srcParams}. chip: ${chip.name} (${chip.src}). RAM ≈ 1.5 × footprint + runtime (assumption). Fail-safe rule applies throughout: any detected corruption keeps the frame (Def. 13.1).</span>`);
+  $('receipt').innerHTML = L.join('\n');
+
+  $('results').style.display='block';
+  $('stale').style.display='none';
+}
+
+// ---------- wiring ----------
+function chipGroup(gid, cb){
+  $(gid).addEventListener('click', ev=>{
+    const c = ev.target.closest('.chip'); if(!c || c.classList.contains('dead')) return;
+    document.querySelectorAll('#'+gid+' .chip').forEach(x=>x.classList.toggle('on', x===c));
+    cb(c.dataset.v); touch(); renderLadder();
+  });
+}
+chipGroup('orbitChips', v=>{ state.orbit=v; $('customLam').style.display = v==='custom' ? 'block' : 'none'; });
+chipGroup('chipChips', v=>{ state.chip=v; renderChipHint(); });
+$('obcSel').onchange = e=>{
+  const v = e.target.value;
+  if (!v){ state.obc=null; $('obcHint').textContent='Their OBC list, classified from vendor materials (correct us if a board differs). Picking one maps it to the closest modeled chip profile below.'; touch(); renderLadder(); return; }
+  const [name, vendor, cls] = v.split('|');
+  state.obc = { name, vendor, cls };
+  const map = OBC_CLASS[cls];
+  if (map.chip){ state.chip = map.chip;
+    document.querySelectorAll('#chipChips .chip').forEach(x=>x.classList.toggle('on', x.dataset.v===map.chip));
+    renderChipHint(); }
+  $('obcHint').textContent = name+' ('+vendor+'): '+map.note;
+  touch(); renderLadder();
+};
+$('lamIn').oninput = ()=> touch();
+$('dIn').oninput = e=>{ state.d=+e.target.value; $('dOut').textContent=fmt(state.d)+' GB'; touch(); };
+$('frameIn').oninput = e=>{ state.frame=+e.target.value||0.25; touch(); };
+$('rateIn').oninput = e=>{ state.rate=+e.target.value||1000; touch(); };
+$('cIn').oninput = e=>{ state.c=+e.target.value; $('cOut').textContent=state.c+' min'; touch(); };
+$('price').oninput = e=>{ state.price=+e.target.value||0; touch(); };
+$('cloudIn').oninput = e=>{ state.cloud=+e.target.value; $('cloudOut').textContent=state.cloud+'%'; touch(); };
+$('relIn').oninput = e=>{ state.rel=+e.target.value; $('relOut').textContent=state.rel+'%'; touch(); };
+$('upIn').oninput = e=>{ state.up=+e.target.value||2; touch(); };
+$('radIn').oninput = e=>{ state.rad=+e.target.value||0.10; touch(); };
+$('wIn').oninput = e=>{ state.w=+e.target.value; $('wOut').textContent=state.w+' W'; touch(); renderLadder(); };
+renderChipHint();
+renderLadder();
+</script>
+</body>
+</html>
